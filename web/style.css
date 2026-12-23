@@ -16,6 +16,8 @@
   --tome-bg: light-dark(#e6e9fb, #252a45);
   --bad: light-dark(#ad3030, #f08a80);
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body, h1, h2, p, ul, ol { margin: 0; padding: 0; }
@@ -44,12 +46,16 @@ nav { display: flex; gap: 4px; }
 nav a { padding: 7px 16px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 600; }
 nav a:hover { color: var(--text); }
 nav a[aria-current] { background: var(--raised); color: var(--text); }
-.tools { margin: 0 -13px 0 auto; } /* The text, not the invisible button edge, lines up with the page. */
+.tools { display: flex; margin: 0 -10px 0 auto; } /* The icon, not the invisible button edge, lines up with the page. */
+.tools button { padding: 9px; }
+.tools svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* The theme button shows the mode it switches to. */
+[data-theme="dark"] .moon, :root:not([data-theme="dark"]) .sun { display: none; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; padding: 12px 16px; background: var(--raised); border-radius: 12px; }
 .notice .button { flex: none; }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 90px 0; text-align: center; }
 h2 { font: 400 23px/1.2 Marcellus, Georgia, serif; }
-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin-top: 36px; padding: 14px 0 20px; font-size: 13px; color: var(--muted); }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; margin-top: 24px; padding: 8px 0 12px; font-size: 11px; color: var(--muted); }
 footer a { color: inherit; }
 
 /* Loot */
@@ -145,7 +151,6 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
   .top nav a { flex: 1; text-align: center; padding: 9px; }
   .fights, .currencies { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .roles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; }
-  .tools { margin-right: -12px; }
   .fights { gap: 0; margin-bottom: -12px; }
   .fights .card { margin-bottom: 12px; }
   .currencies { margin-top: 12px; }

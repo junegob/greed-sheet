@@ -8,6 +8,7 @@
 <title>Greed Sheet</title>
 <link rel="icon" href="icons/Weapon.webp">
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body>
 <header class="top">
@@ -15,15 +16,16 @@
   <select id="tier" aria-label="Raid tier" hidden></select>
   <nav aria-label="Pages"><a href="#loot" id="tab-loot">Loot</a><a href="#gear" id="tab-gear">Gear</a></nav>
   <div class="tools">
-    <button id="import-button" class="quiet">Import</button>
-    <button id="export-button" class="quiet">Export</button>
+    <button id="import-button" class="quiet" title="Import" aria-label="Import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/><path d="M12 15V4M7 9l5-5 5 5"/></svg></button>
+    <button id="export-button" class="quiet" title="Export" aria-label="Export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/><path d="M12 4v11M7 10l5 5 5-5"/></svg></button>
+    <button id="theme-button" class="quiet" title="Switch theme" aria-label="Switch theme"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
     <input type="file" id="import-file" accept=".json,application/json" hidden>
   </div>
 </header>
 <p id="notice" class="notice" role="alert" hidden></p>
 <main id="main" tabindex="-1"></main>
 <footer>
-  <p>Saved in this browser only. Sets by <a href="https://www.thebalanceffxiv.com" rel="noreferrer">The Balance</a> on <a href="https://xivgear.app" rel="noreferrer">xivgear</a>, refreshed about once a day.</p>
+  <p>Saved in this browser only. Sets by <a href="https://www.thebalanceffxiv.com" rel="noreferrer">The Balance</a> on <a href="https://xivgear.app" rel="noreferrer">xivgear</a>.</p>
   <p>Unofficial fan project. FINAL FANTASY XIV © SQUARE ENIX. <a href="https://github.com/junegob/greed-sheet">Source code</a></p>
 </footer>
 <div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo">Undo</button></div>

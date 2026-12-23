@@ -12,7 +12,7 @@ The Loot tab then shows who is next for every drop, and what to buy next.
 
 Jobs that wear the same piece share it, so you never farm it twice.
 
-There are no accounts. Everything is saved in your browser only, so use **Export** for a backup and **Import** to restore it or move it to another browser.
+There are no accounts. Everything is saved in your browser only, so use the **Export** icon at the top for a backup and the **Import** icon to restore it or move it to another browser. The sun or moon icon next to them switches between light and dark mode.
 
 ## Development
 
