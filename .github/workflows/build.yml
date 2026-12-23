@@ -1,0 +1,40 @@
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/*.test.js
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      # Browsers cache these files, so give each release its own addresses.
+      - run: |
+          sed -i -E "s/(src|href)=\"(data|core|app|style)\.(js|css)\"/\1=\"\2.\3?v=$GITHUB_REF_NAME\"/" web/index.html
+          test "$(grep -c "?v=$GITHUB_REF_NAME" web/index.html)" = 4
+          tar -czf greed-sheet-web.tar.gz -C web .
+          sha256sum greed-sheet-web.tar.gz | tee greed-sheet-web.tar.gz.sha256
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" greed-sheet-web.tar.gz greed-sheet-web.tar.gz.sha256 --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

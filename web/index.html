@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="What to greed for in FFXIV Savage, and what to spend books, tomestones and nuts on, for every job you play.">
+<title>Greed Sheet</title>
+<link rel="icon" href="icons/Weapon.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="side">
+  <h1>Greed Sheet</h1>
+  <button id="plan-tab" class="tab"><img src="icons/Weapon.webp" alt="" width="36" height="36"><span class="tab-name">What to greed</span><span class="tab-count" id="plan-count"></span></button>
+  <section class="priority" aria-labelledby="priority-title">
+    <div class="priority-head"><h2 id="priority-title">Job priority</h2><button id="all-button"></button></div>
+    <ol id="jobs"></ol>
+  </section>
+  <div class="tools">
+    <button id="import-button">Import</button>
+    <button id="export-button">Export</button>
+    <input type="file" id="import-file" accept=".json,application/json" hidden>
+  </div>
+</header>
+<div class="page">
+<p id="notice" class="notice" role="alert" hidden></p>
+<main id="main" tabindex="-1"></main>
+<footer>
+  <p>Everything you enter stays in this browser. Sets come from <a href="https://xivgear.app" rel="noreferrer">xivgear.app</a> and are refreshed about once a day. <a href="https://github.com/junegob/greed-sheet">Source code</a></p>
+  <p>Unofficial fan project. FINAL FANTASY XIV © SQUARE ENIX. Best in slot sets by <a href="https://www.thebalanceffxiv.com" rel="noreferrer">The Balance</a>.</p>
+</footer>
+</div>
+<div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo">Undo</button></div>
+<noscript>This page needs JavaScript.</noscript>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
