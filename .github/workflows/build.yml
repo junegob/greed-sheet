@@ -31,8 +31,8 @@ jobs:
       - uses: actions/checkout@v4
       # Browsers cache these files, so give each release its own addresses.
       - run: |
-          sed -i -E "s/(src|href)=\"(data|core|app|style)\.(js|css)\"/\1=\"\2.\3?v=$GITHUB_REF_NAME\"/" web/index.html
-          test "$(grep -c "?v=$GITHUB_REF_NAME" web/index.html)" = 4
+          sed -i -E "s/(src|href)=\"(data|sets|core|app|style)\.(js|css)\"/\1=\"\2.\3?v=$GITHUB_REF_NAME\"/" web/index.html
+          test "$(grep -c "?v=$GITHUB_REF_NAME" web/index.html)" = 5
           tar -czf greed-sheet-web.tar.gz -C web .
           sha256sum greed-sheet-web.tar.gz | tee greed-sheet-web.tar.gz.sha256
       - env:

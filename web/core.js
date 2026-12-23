@@ -68,7 +68,8 @@
     let url;
     try { url = new URL(/^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`); } catch { return null; }
     if (!/^(www\.)?xivgear\.app$/i.test(url.hostname)) return null;
-    let parts = (url.searchParams.get("page") || "").split("|");
+    // Older links look like xivgear.app/#/bis/war/current.
+    let parts = url.searchParams.has("page") ? url.searchParams.get("page").split("|") : url.hash.replace(/^#\//, "").split("/");
     if (parts[0] === "embed") parts = parts.slice(1);
     const [kind, ...rest] = parts;
     if (kind === "sl" && /^[0-9a-f-]{36}$/i.test(rest[0] || "")) return `xivgear/sl/${rest[0].toLowerCase()}`;

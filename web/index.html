@@ -10,30 +10,26 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="side">
+<header class="top">
   <h1>Greed Sheet</h1>
-  <button id="plan-tab" class="tab"><img src="icons/Weapon.webp" alt="" width="36" height="36"><span class="tab-name">What to greed</span><span class="tab-count" id="plan-count"></span></button>
-  <section class="priority" aria-labelledby="priority-title">
-    <div class="priority-head"><h2 id="priority-title">Job priority</h2><button id="all-button"></button></div>
-    <ol id="jobs"></ol>
-  </section>
+  <nav aria-label="Pages"><a href="#loot" id="tab-loot">Loot</a><a href="#gear" id="tab-gear">Gear</a></nav>
   <div class="tools">
-    <button id="import-button">Import</button>
-    <button id="export-button">Export</button>
+    <button id="import-button" class="quiet">Import</button>
+    <button id="export-button" class="quiet">Export</button>
     <input type="file" id="import-file" accept=".json,application/json" hidden>
   </div>
 </header>
-<div class="page">
 <p id="notice" class="notice" role="alert" hidden></p>
 <main id="main" tabindex="-1"></main>
 <footer>
-  <p>Everything you enter stays in this browser. Sets come from <a href="https://xivgear.app" rel="noreferrer">xivgear.app</a> and are refreshed about once a day. <a href="https://github.com/junegob/greed-sheet">Source code</a></p>
-  <p>Unofficial fan project. FINAL FANTASY XIV © SQUARE ENIX. Best in slot sets by <a href="https://www.thebalanceffxiv.com" rel="noreferrer">The Balance</a>.</p>
+  <p>Saved in this browser only. Sets by <a href="https://www.thebalanceffxiv.com" rel="noreferrer">The Balance</a> on <a href="https://xivgear.app" rel="noreferrer">xivgear</a>, refreshed about once a day.</p>
+  <p>Unofficial fan project. FINAL FANTASY XIV © SQUARE ENIX. <a href="https://github.com/junegob/greed-sheet">Source code</a></p>
 </footer>
-</div>
 <div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo">Undo</button></div>
+<dialog id="job-dialog" aria-labelledby="job-title"><div id="job-body"></div></dialog>
 <noscript>This page needs JavaScript.</noscript>
 <script src="data.js"></script>
+<script src="sets.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
 </body>

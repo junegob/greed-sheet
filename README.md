@@ -4,9 +4,11 @@ A web page that tells FINAL FANTASY XIV raiders which Savage drops to greed for,
 
 **Open it at https://junegob.eu/greed-sheet/**
 
-1. Every job starts turned on. Turn off the ones you do not gear. Best in slot sets are loaded from [The Balance's](https://www.thebalanceffxiv.com) sheets on [xivgear](https://xivgear.app). For jobs without a current sheet there, paste a xivgear link.
-2. Put the jobs in order of priority.
-3. Tick off what you already have. The page works out whether each piece comes from the raid or from tomestones, and who is next for every drop.
+1. On the Gear tab, remove the jobs you do not gear. All of them are there at first. Best in slot sets are loaded from [The Balance's](https://www.thebalanceffxiv.com) sheets on [xivgear](https://xivgear.app). You can also paste any xivgear link.
+2. Drag the jobs into your order of priority.
+3. Click the pieces you already have. Each cell shows whether the piece comes from the raid or from tomestones.
+
+The Loot tab then shows who is next for every drop, and what to buy next.
 
 Jobs that wear the same piece share it, so you never farm it twice.
 
@@ -26,13 +28,22 @@ Run the tests:
 
 The rules are in `web/core.js` and the page in `web/app.js`. Items and prices are in `web/data.js`, which is generated.
 
+## Healers and Black Mage
+
+The Balance links the sets for these jobs in its guides instead of publishing a current sheet on xivgear, so they are in `web/sets.js`. When a guide changes, run this and release:
+
+    node tools/build_sets.js
+
+It keeps only sets made entirely of this tier's raid and tomestone gear, which leaves out prog and Ultimate sets. If a job gets a current sheet on xivgear, the page uses that instead.
+
 ## New raid tier
 
 Update `TIER` in `tools/build_data.py` and run it:
 
     python3 tools/build_data.py
+    node tools/build_sets.js
 
-It stops if an item range does not match the expected slots and item levels. The tests use the current tier, so update them too. Visitors keep their jobs and priority, and start the new tier with empty gear.
+The first one stops if an item range does not match the expected slots and item levels. The tests use the current tier, so update them too. Visitors keep their jobs and priority, and start the new tier with empty gear.
 
 ## Release
 

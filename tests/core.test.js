@@ -2,6 +2,8 @@
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 globalThis.window = {};
 require("../web/data.js");
+require("../web/sets.js");
+const SETS = window.GREED_SETS;
 globalThis.GREED_DATA = window.GREED_DATA;
 delete globalThis.window;
 const Core = require("../web/core.js"), DATA = globalThis.GREED_DATA;
@@ -114,7 +116,9 @@ test("links are recognised and everything else is refused", () => {
   assert.equal(Core.sheetUrl(`xivgear.app/?page=embed|sl|${id}`), `xivgear/sl/${id}`);
   assert.equal(Core.sheetUrl("https://xivgear.app/?page=bis%7Cwar%7Ccurrent"), Core.balanceUrl("WAR"));
   assert.equal(Core.sheetUrl("https://xivgear.app/?page=bis|war|ultimate|dmu"), "xivgear/bis/war/ultimate/dmu.json");
-  for (const bad of ["", "hello", "https://etro.gg/gearset/1", "https://xivgear.app.evil.com/?page=bis|war|current", "https://xivgear.app/?page=bis|..|x", "https://xivgear.app/?page=sl|nope", "javascript:alert(1)"]) assert.equal(Core.sheetUrl(bad), null, bad);
+  assert.equal(Core.sheetUrl("https://xivgear.app/#/bis/war/ultimate/fru"), "xivgear/bis/war/ultimate/fru.json");
+  assert.equal(Core.sheetUrl(`https://xivgear.app/#/sl/${id}`), `xivgear/sl/${id}`);
+  for (const bad of ["", "https://xivgear.app/", "https://xivgear.app/#/bis/../x", "hello", "https://etro.gg/gearset/1", "https://xivgear.app.evil.com/?page=bis|war|current", "https://xivgear.app/?page=bis|..|x", "https://xivgear.app/?page=sl|nope", "javascript:alert(1)"]) assert.equal(Core.sheetUrl(bad), null, bad);
 });
 
 test("sheets for another job, or without sets, are refused", () => {
@@ -158,4 +162,16 @@ test("every job starts on, and turning one off removes it from the plan only", (
   assert.deepEqual(Core.setOn(off, "NIN", true), s);
   assert.deepEqual(Core.normalize(JSON.parse(JSON.stringify(off))), off);
   assert.equal(Core.plan(Core.setAllOn(s, false)).raid, 0);
+});
+
+test("sets that come with the page are complete and from this tier", () => {
+  assert.deepEqual(Object.keys(SETS).sort(), ["AST", "BLM", "SCH", "SGE", "WHM"]);
+  for (const [id, sheet] of Object.entries(SETS)) {
+    assert.ok(sheet.sets.some((s) => s.weapon === "raid"), id);
+    for (const s of sheet.sets) assert.ok(s.name && Core.GEAR.every((f) => ["raid", "tome", "base"].includes(s.gear[f])), `${id}: ${s.name}`);
+    const j = job(Core.useSheet(only(id), id, sheet, ""), id);
+    assert.equal(j.weapon, "raid");
+  }
+  // The spreadsheet's Sage gear is the guide's first choice.
+  assert.ok(same(SETS.SGE.sets[Core.defaultSet(SETS.SGE.sets)].gear, SHEET.SGE));
 });
