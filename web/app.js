@@ -1,15 +1,25 @@
 (function () {
   "use strict";
-  const D = window.GREED_DATA, SETS = window.GREED_SETS, C = window.Core, KEY = "greed-sheet";
+  const DATA = window.GREED_DATA, SETS = window.GREED_SETS, Store = window.Core.createStore(DATA), KEY = "greed-sheet";
   const $ = (id) => document.getElementById(id);
   const SOURCE_NAMES = { raid: "Raid", tome: "Tomes, upgraded", base: "Tomes, not upgraded", other: "Something else" };
   const SHORT = { Weapon: "Weapon", Body: "Chest", Legs: "Legs", Head: "Head", Hand: "Gloves", Feet: "Boots", Ears: "Earring", Neck: "Necklace", Wrist: "Bracelet", Ring1: "Ring 1", Ring2: "Ring 2" };
   const fmt = (n) => n.toLocaleString("en-US");
   const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
-  const jobName = (id) => D.jobs[id].name;
+  const jobName = (id) => DATA.jobs[id].name;
 
-  let state = C.emptyState(), previous = null, toastTimer = 0, storageWorks = true;
-  let imports = 0; // Sets requested before an import must not end up in the imported sheet.
+  // store is everything that is saved. state, C and D belong to the tier on screen.
+  let store = Store.empty(), C, D, state;
+  function openStore(next) {
+    store = next;
+    C = Store.cores[store.tier];
+    D = C.D;
+    state = Store.open(store);
+  }
+  openStore(store);
+  let previous = null, toastTimer = 0, storageWorks = true;
+  let replaced = null; // What an import replaced, for Undo.
+  let session = 0; // Changes on import and when switching tier, so sets that were still loading are dropped.
   const loading = new Set(), errors = {}, drafts = {};
 
   // ---- DOM helper: text always goes in as text, never as HTML ----
@@ -30,11 +40,12 @@
 
   // ---- State ----
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); storageWorks = true; } catch { storageWorks = false; }
+    try { store = Store.put(store, state); localStorage.setItem(KEY, JSON.stringify(store)); storageWorks = true; } catch { storageWorks = false; }
     $("notice").hidden = storageWorks;
     if (!storageWorks) $("notice").textContent = "This browser is not saving your progress. Use Export before you close the page.";
   }
   function commit(next, message) {
+    replaced = null;
     previous = state;
     state = next;
     save();
@@ -52,30 +63,46 @@
   const route = () => (location.hash === "#gear" ? "gear" : "loot");
 
   // ---- xivgear ----
+  const usable = (sheet) => sheet.sets.some(C.usesTier);
+
+  // Without a link this is The Balance's sheet: the live one for the current tier, else the copy that comes with the page.
+  // Older tiers only have the copy, because the live sheet moves on with the game.
+  async function fetchSheet(id, link, url) {
+    const shipped = !link && SETS[store.tier] && SETS[store.tier][id], none = "The Balance has no sheet for this job and tier yet. Paste a link from its guide instead.";
+    if (!link && store.tier !== DATA.current) { if (shipped) return shipped; throw new Error(none); }
+    try {
+      const res = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(20000) });
+      if (res.status === 404) throw new Error(link ? "xivgear does not know this link." : none);
+      if (!res.ok) throw new Error(`xivgear answered with error ${res.status}. Try again later.`);
+      const sheet = C.readSheet(await res.json(), id);
+      // Right after a new tier comes out, the live sheet can still be the old one.
+      if (!link && !usable(sheet)) throw new Error(none);
+      return sheet;
+    } catch (e) {
+      if (shipped) return shipped;
+      throw e;
+    }
+  }
+
   async function loadSheet(id, link) {
     const url = link ? C.sheetUrl(link) : C.balanceUrl(id);
     if (!url) { errors[id] = "That is not a xivgear.app link to a gear sheet."; return render(); }
-    const started = imports;
+    const started = session;
     delete errors[id];
     loading.add(id);
     render();
     try {
-      const res = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(20000) });
-      // Some jobs have their sets in The Balance's guide only. Those come with this page.
-      const shipped = !link && res.status === 404 && SETS[id];
-      if (res.status === 404 && !shipped) throw new Error(link ? "xivgear does not know this link." : "The Balance has no current sheet on xivgear for this job. Paste a link from its guide instead.");
-      if (!res.ok && !shipped) throw new Error(`xivgear answered with error ${res.status}. Try again later.`);
-      const sheet = shipped || C.readSheet(await res.json(), id);
-      if (started !== imports) return;
+      const sheet = await fetchSheet(id, link, url);
+      if (started !== session) return;
       state = C.useSheet(state, id, sheet, link || "");
       if (previous) previous = C.useSheet(previous, id, sheet, link || ""); // Undo must not undo the download.
       delete drafts[id];
       save();
     } catch (e) {
-      if (started !== imports) return;
+      if (started !== session) return;
       errors[id] = e instanceof TypeError || e.name === "TimeoutError" ? "Could not reach xivgear. Check your connection and try again." : e instanceof SyntaxError ? "xivgear returned something unexpected." : e.message;
     } finally {
-      if (started === imports) {
+      if (started === session) {
         loading.delete(id);
         render();
       }
@@ -91,13 +118,13 @@
   const pieceName = (need) => D.names[need.key] || `${jobName(need.jobs[0])} weapon`;
   const slotName = (need) => C.SLOT[need.slot].name;
   const others = (need) => (need.jobs.length > 1 ? `Also worn by ${need.jobs.slice(1).map(jobName).join(", ")}` : "");
-  const materialName = (id) => (id === "twine" ? "Twine" : "Glaze");
+  const materialName = (id) => D.materials[id].short;
 
   function dropRow(drop) {
     const [next, ...later] = drop.list, who = jobName(next.jobs[0]), name = drop.material ? materialName(drop.id) : drop.name;
     const usable = !drop.material || next.have;
     const more = [...new Set(later.map((n) => n.jobs[0]))].filter((id) => id !== next.jobs[0]);
-    return h("li", { class: "drop" }, icon(drop.id, 40),
+    return h("li", { class: "drop" }, icon(drop.icon || drop.id, 40),
       h("div", { class: "what", title: [pieceName(next), others(next)].filter(Boolean).join(". ") },
         h("b", {}, name), h("span", { class: "who" }, jobIcon(next.jobs[0], 20), drop.material ? `${who} ${slotName(next).toLowerCase()}` : who),
         more.length > 0 && h("span", { class: "then" }, "then ", more.slice(0, 5).map((id) => jobIcon(id, 18)), more.length > 5 && `+${more.length - 5}`)),
@@ -112,30 +139,30 @@
     const [next] = budget.list, held = h("input", { id: `held-${id}`, type: "number", min: "0", inputmode: "numeric", value: budget.held || "", placeholder: "0", "aria-label": `${title} you have`, onchange: (e) => commit(C.setHeld(state, id, e.target.value)) });
     const can = next && next.afford && (!next.material || next.have);
     return h("div", { class: "wallet" },
-      h("label", { class: "held" }, icon(img, 28), h("span", {}, title), held),
+      h("label", { class: "held" }, icon(img, 40), h("span", {}, title), held),
       next && h("div", { class: "buy" },
-        h("div", { class: "what", title: [pieceName(next), others(next)].filter(Boolean).join(". ") }, h("span", {}, `Next: ${buyName(next).toLowerCase()} (${fmt(next.cost)})`), h("span", { class: "who" }, jobIcon(next.jobs[0], 20), jobName(next.jobs[0]))),
+        h("div", { class: "what", title: [pieceName(next), others(next)].filter(Boolean).join(". ") }, h("span", {}, `Next: ${buyName(next).toLowerCase()}${can ? ` (${fmt(next.cost)})` : ""}`), h("span", { class: "who" }, jobIcon(next.jobs[0], 20), jobName(next.jobs[0]))),
         can ? h("button", { class: "primary", onclick: () => commit(C.spend(state, next, id), `${jobName(next.jobs[0])}: bought ${buyName(next).toLowerCase()} for ${fmt(next.cost)} ${unit}.`) }, "Buy")
-          : h("span", { class: "soft" }, next.afford ? "buy the piece first" : `need ${fmt(budget.short)} more`)),
+          : h("span", { class: "soft" }, next.afford ? "buy the piece first" : `${fmt(next.cost - budget.short)} of ${fmt(next.cost)}`)),
       budget.list.length > 1 && h("details", { "data-key": `all-${id}` }, h("summary", {}, `${budget.list.length} to buy, ${fmt(budget.total)} ${unit}${extra || ""}`),
         h("ol", {}, budget.list.map((n) => h("li", { title: others(n) }, jobIcon(n.jobs[0], 20), h("span", {}, buyName(n)), h("span", { class: "cost" }, fmt(n.cost)))))));
   }
 
   function renderLoot() {
     if (!C.active(state).length) return [h("div", { class: "empty" }, h("h2", {}, "No jobs yet"), h("p", {}, "Choose the jobs you gear to see what to roll on."), h("a", { class: "button primary", href: "#gear" }, "Choose jobs"))];
-    const p = C.plan(state), fresh = state.jobs.every((j) => j.on) && !Object.keys(state.have).length;
+    const p = C.plan(state), fresh = isFresh();
     return [
-      fresh && h("div", { class: "notice" }, h("span", {}, "This is the plan for all 21 jobs. Pick yours to make it useful."), h("a", { class: "button primary", href: "#gear" }, "Choose jobs")),
+      fresh && h("div", { class: "notice" }, h("span", {}, "This is the plan for every job. Pick yours to make it useful."), h("a", { class: "button primary", href: "#gear" }, "Choose jobs")),
       h("div", { class: "fights" }, p.fights.map((f, i) => {
         const need = f.drops.filter((d) => d.list.length), pass = f.drops.filter((d) => !d.list.length);
         return h("section", { class: need.length ? "card" : "card clear" }, h("h2", {}, f.name),
           need.length > 0 && h("ul", {}, need.map(dropRow)),
           pass.length > 0 && h("p", { class: "pass" }, need.length ? `Pass on ${new Intl.ListFormat("en").format(pass.map((d) => (d.material ? materialName(d.id) : d.name).toLowerCase()))}.` : "You need nothing here. Pass on everything."),
-          need.length > 0 && wallet(i, "Books", `book${i + 1}`, f.books, "books"));
+          need.length > 0 && wallet(i, "Books", f.icon, f.books, "books"));
       })),
       (p.tomes.list.length > 0 || p.nuts.list.length > 0) && h("div", { class: "currencies" },
-        p.tomes.list.length > 0 && h("section", { class: "card" }, wallet("tomes", "Tomestones", "tomes", p.tomes, "tomestones", p.tomes.weeks ? `, about ${plural(p.tomes.weeks, "week")}` : "")),
-        p.nuts.list.length > 0 && h("section", { class: "card" }, wallet("nuts", "Sacks of Nuts", "nuts", p.nuts, "nuts")))];
+        p.tomes.list.length > 0 && h("section", { class: "card" }, wallet("tomes", "Tomestones", D.currency.tomes.icon, p.tomes, "tomestones", p.tomes.weeks ? `, about ${plural(p.tomes.weeks, "week")}` : "")),
+        p.nuts.list.length > 0 && h("section", { class: "card" }, wallet("nuts", "Sacks of Nuts", D.currency.nuts.icon, p.nuts, "nuts")))];
   }
 
   // ---- Gear page ----
@@ -170,10 +197,25 @@
     loadMissing();
   }
 
+  let pickerOpen = null; // null until the visitor opens or closes it
+  const isFresh = () => state.jobs.every((j) => j.on) && !Object.keys(state.have).length;
+
+  function renderPicker(on) {
+    const chosen = new Set(on.map((j) => j.id));
+    const toggle = (id) => { pickerOpen = true; turn([id], !chosen.has(id)); };
+    return h("section", { class: "picker card", "aria-label": "Choose jobs" },
+      h("div", { class: "roles" }, DATA.roles.map(([role, ids]) => h("div", { role: "group", "aria-label": role }, h("h3", {}, role),
+        ids.filter((id) => D.jobs[id]).map((id) => h("button", { class: "pick", "data-focus": `pick-${id}`, "aria-pressed": String(chosen.has(id)), onclick: () => toggle(id) }, icon(id, 28), jobName(id)))))),
+      h("p", {}, h("span", {}, `${chosen.size} of ${state.jobs.length} chosen. Progress is kept when you remove a job.`),
+        on.length > 0 && h("button", { class: "quiet", onclick: () => { pickerOpen = true; turn([...chosen], false, "All jobs removed. Their progress is kept."); } }, "Remove all")));
+  }
+
   function renderGear() {
-    const on = C.active(state), off = state.jobs.filter((j) => !j.on);
+    const on = C.active(state), picking = !on.length || (pickerOpen ?? isFresh());
     return [
-      on.length > 0 && h("div", { class: "intro" }, h("p", {}, "Highest priority first. Click a piece when you get it."), h("button", { class: "quiet", onclick: () => turn(on.map((j) => j.id), false, "All jobs removed. Their progress is kept.") }, "Remove all jobs")),
+      on.length > 0 && h("div", { class: "intro" }, h("p", {}, "Highest priority first. Click a piece when you get it."),
+        h("button", { "data-focus": "choose", "aria-expanded": String(picking), onclick: () => { pickerOpen = !picking; render(); } }, picking ? "Done choosing" : "Choose jobs")),
+      picking && renderPicker(on),
       on.length > 0 && h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": "Gear by job" }, h("table", {},
         h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "job" }, "Job"), ["Weapon", ...C.GEAR].map((f) => h("th", { scope: "col" }, SHORT[f])), h("th", { scope: "col", class: "set" }, "Set"), h("th", {}, h("span", { class: "hidden" }, "Remove")))),
         h("tbody", {}, on.map((job, i) => h("tr", { "data-row": job.id, "data-index": i },
@@ -181,9 +223,7 @@
           C.pieces(state, job).map((p) => cell(job, p)),
           h("td", { class: "set" }, h("button", { class: errors[job.id] ? "quiet bad" : "quiet", "data-focus": `${job.id}-set`, title: job.sheet || "Choose a set", "aria-label": `${jobName(job.id)} set`, onclick: () => openJob(job.id) },
             loading.has(job.id) ? "Loading…" : job.set >= 0 ? job.sets[job.set].name : Object.keys(job.gear).length ? "Custom" : "Choose a set")),
-          h("td", {}, h("button", { class: "quiet remove", title: `Remove ${jobName(job.id)}`, "aria-label": `Remove ${jobName(job.id)}`, onclick: () => turn([job.id], false, `${jobName(job.id)} removed. Its progress is kept.`) }, "×"))))))),
-      off.length > 0 && h("section", { class: "add" }, h("h2", {}, on.length ? "Add a job" : "Which jobs do you gear?"),
-        h("div", {}, off.map((j) => h("button", { onclick: () => turn([j.id], true) }, icon(j.id, 26), jobName(j.id)))))];
+          h("td", {}, h("button", { class: "quiet remove", title: `Remove ${jobName(job.id)}`, "aria-label": `Remove ${jobName(job.id)}`, onclick: () => turn([job.id], false, `${jobName(job.id)} removed. Its progress is kept.`) }, "×")))))))];
   }
 
   // ---- Set dialog ----
@@ -208,7 +248,7 @@
     $("job-body").replaceChildren(...[
       h("header", {}, icon(id, 40), h("h2", { id: "job-title" }, jobName(id)), h("button", { class: "quiet", onclick: () => $("job-dialog").close() }, "Done")),
       h("label", { class: "field" }, "Best in slot set", picker, job.sheet && h("small", {}, `From ${job.sheet}`)),
-      job.set >= 0 && !C.usesTier(job.sets[job.set]) && h("p", { class: "error" }, `Nothing in this set comes from ${D.tier.name}. It is probably from an older tier.`),
+      job.set >= 0 && !C.usesTier(job.sets[job.set]) && h("p", { class: "error" }, `Nothing in this set comes from ${D.tier.name}. It is probably for another tier.`),
       errors[id] && h("p", { class: "error", role: "alert" }, errors[id]),
       h("form", { class: "row", novalidate: true, onsubmit: (e) => { e.preventDefault(); if (link.value.trim()) loadSheet(id, link.value.trim()); } }, link, h("button", { disabled: busy }, "Load")),
       h("div", { class: "row wrap" }, h("button", { disabled: busy, onclick: () => loadSheet(id, "") }, busy ? "Loading…" : "Use The Balance's sets"),
@@ -223,6 +263,7 @@
     const opened = [...document.querySelectorAll("details[open]")].map((d) => d.dataset.key), scroller = document.querySelector(".scroll"), left = scroller ? scroller.scrollLeft : 0;
     for (const t of ["loot", "gear"]) if (t === page) $(`tab-${t}`).setAttribute("aria-current", "page"); else $(`tab-${t}`).removeAttribute("aria-current");
     $("main").className = page;
+    $("tier").value = store.tier;
     $("main").replaceChildren(...(page === "gear" ? renderGear() : renderLoot()).filter(Boolean));
     if (open) renderJob();
     for (const d of document.querySelectorAll("details")) d.open = opened.includes(d.dataset.key);
@@ -232,16 +273,34 @@
   }
 
   // ---- Tools ----
+  // Shows another store: an imported one, or the same one on another tier.
+  function replaceStore(next, undo = true) {
+    const before = Store.put(store, state);
+    session++;
+    loading.clear();
+    for (const k of [...Object.keys(errors), ...Object.keys(drafts)]) { delete errors[k]; delete drafts[k]; }
+    openStore(next);
+    previous = null;
+    replaced = undo ? before : null;
+    $("toast").hidden = true;
+    save();
+    render();
+    loadMissing();
+  }
+  const tierIds = Object.keys(DATA.tiers).reverse();
+  $("tier").replaceChildren(...tierIds.map((id) => h("option", { value: id }, `${id} ${DATA.tiers[id].tier.name}`)));
+  $("tier").hidden = tierIds.length < 2;
+  $("tier").addEventListener("change", (e) => replaceStore(Store.show(Store.put(store, state), e.target.value), false));
   $("toast-undo").addEventListener("click", () => {
-    if (!previous) return;
-    state = previous;
+    if (!previous && !replaced) return;
+    if (replaced) { session++; loading.clear(); openStore(replaced); replaced = null; } else state = previous;
     previous = null;
     $("toast").hidden = true;
     save();
     render();
   });
   $("export-button").addEventListener("click", () => {
-    const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: "application/json" })), download: `greed-sheet-${new Date().toISOString().slice(0, 10)}.json` });
+    const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(Store.put(store, state), null, 1)], { type: "application/json" })), download: `greed-sheet-${new Date().toISOString().slice(0, 10)}.json` });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   });
@@ -251,20 +310,17 @@
     e.target.value = "";
     if (!file) return;
     try {
-      const next = C.normalize(JSON.parse(await file.text()));
-      imports++;
-      loading.clear();
-      commit(next, "Imported.");
-      loadMissing();
+      replaceStore(Store.read(JSON.parse(await file.text())));
+      toast("Imported.", true);
     } catch (err) { toast(err instanceof SyntaxError ? "This file cannot be read." : err.message, false); }
   });
   addEventListener("hashchange", () => { render(); scrollTo(0, 0); $("main").focus({ preventScroll: true }); });
   // Another tab changed the sheet: show the same thing here instead of overwriting it later.
-  addEventListener("storage", (e) => { if (e.key === KEY && e.newValue) { try { state = C.normalize(JSON.parse(e.newValue)); previous = null; render(); } catch { /* keep what we have */ } } });
+  addEventListener("storage", (e) => { if (e.key === KEY && e.newValue) { try { session++; loading.clear(); openStore(Store.read(JSON.parse(e.newValue))); previous = null; $("toast").hidden = true; render(); } catch { /* keep what we have */ } } });
 
   let stored = null;
   try { stored = localStorage.getItem(KEY); } catch { storageWorks = false; }
-  if (stored) try { state = C.normalize(JSON.parse(stored)); } catch { try { localStorage.setItem(`${KEY}-broken`, stored); } catch { /* nothing to do */ } }
+  if (stored) try { openStore(Store.read(JSON.parse(stored))); } catch { try { localStorage.setItem(`${KEY}-broken`, stored); } catch { /* nothing to do */ } }
   render();
   loadMissing();
 })();

@@ -40,10 +40,11 @@ summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .top { display: flex; align-items: center; gap: 28px; padding: 18px 0; }
 h1 { font: 400 25px/1.2 Marcellus, Georgia, serif; }
 nav { display: flex; gap: 4px; }
+#tier { max-width: 320px; background: var(--panel); }
 nav a { padding: 7px 16px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 600; }
 nav a:hover { color: var(--text); }
 nav a[aria-current] { background: var(--raised); color: var(--text); }
-.tools { margin-left: auto; }
+.tools { margin: 0 -13px 0 auto; } /* The text, not the invisible button edge, lines up with the page. */
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; padding: 12px 16px; background: var(--raised); border-radius: 12px; }
 .notice .button { flex: none; }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 90px 0; text-align: center; }
@@ -52,11 +53,18 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 footer a { color: inherit; }
 
 /* Loot */
-.fights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.currencies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+/* Cards next to each other share their rows: name, drops, what to pass on, books. */
+.fights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 16px; margin-bottom: -16px; }
+.fights .card { display: grid; grid-row: span 4; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); align-content: start; margin-bottom: 16px; }
+.fights .pass { grid-row: 3; }
+.fights .clear .pass { grid-row: 2; }
+.fights .wallet { grid-row: 4; }
+.currencies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .card { padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 .card.clear { background: transparent; }
-.drop { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.drop { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; }
+.drop button, .buy button { min-width: 84px; min-height: 40px; }
+.drop .soft, .buy .soft { line-height: 40px; white-space: nowrap; }
 .card h2 + ul { margin-top: 6px; }
 .what { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .who { display: flex; align-items: center; gap: 6px; }
@@ -65,11 +73,13 @@ footer a { color: inherit; }
 .soft { color: var(--muted); font-size: 13px; text-align: right; }
 .pass { margin-top: 6px; color: var(--muted); font-size: 14px; }
 .fights .wallet { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.held { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.held { display: flex; align-items: center; gap: 12px; font-weight: 600; }
 .held span { flex: 1; }
-.held input { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
-.buy { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
-.wallet details { margin-top: 10px; }
+.held input { width: 84px; min-height: 40px; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; }
+.held input::-webkit-inner-spin-button { appearance: none; }
+/* Text starts where it does in the drops above: after a 40px icon and its gap. */
+.buy { display: flex; align-items: flex-start; gap: 12px; margin: 10px 0 0 52px; }
+.wallet details { margin: 10px 0 0 52px; }
 .wallet details ol { margin-top: 6px; }
 .wallet details li { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }
 .cost { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -98,9 +108,15 @@ td.set, thead th.set { text-align: left; }
 thead th.set { padding-left: 17px; }
 .bad { color: var(--bad); }
 .remove { padding: 4px 10px; font-size: 18px; line-height: 1; }
-.add { margin-top: 26px; }
-.add div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.add button { display: flex; align-items: center; gap: 8px; padding: 5px 13px 5px 6px; }
+.picker { margin-bottom: 14px; }
+.roles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.roles > div { display: grid; align-content: start; gap: 4px; }
+h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.pick { display: flex; align-items: center; gap: 10px; padding: 5px 10px 5px 6px; background: transparent; color: var(--muted); text-align: left; }
+.pick img { opacity: .45; filter: grayscale(1); }
+.pick[aria-pressed="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
+.pick[aria-pressed="true"] img { opacity: 1; filter: none; }
+.picker > p { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--muted); font-size: 14px; }
 
 /* Set dialog */
 dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; background: var(--panel); color: var(--text); border: 1px solid var(--edge); border-radius: 16px; }
@@ -120,13 +136,18 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 .toast { position: fixed; left: 50%; bottom: 20px; translate: -50%; z-index: 5; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 24px); padding: 10px 12px 10px 18px; background: var(--text); color: var(--bg); border-radius: 12px; }
 .toast button { background: transparent; border-color: currentColor; padding: 4px 11px; }
 
-@media (max-width: 1100px) { .fights { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .fights { grid-template-columns: repeat(2, minmax(0, 1fr)); } .roles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   body { padding: 0 12px; }
   .top { flex-wrap: wrap; gap: 8px 14px; padding: 12px 0; }
   .top nav { order: 1; width: 100%; }
+  #tier { order: 2; width: 100%; max-width: none; }
   .top nav a { flex: 1; text-align: center; padding: 9px; }
   .fights, .currencies { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .roles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; }
+  .tools { margin-right: -12px; }
+  .fights { gap: 0; margin-bottom: -12px; }
+  .fights .card { margin-bottom: 12px; }
   .currencies { margin-top: 12px; }
   .notice { flex-direction: column; align-items: stretch; text-align: center; }
   th.job span { font-size: 13px; }

@@ -3,10 +3,10 @@ const test = require("node:test"), assert = require("node:assert/strict"), fs = 
 globalThis.window = {};
 require("../web/data.js");
 require("../web/sets.js");
-const SETS = window.GREED_SETS;
+const ALL_SETS = window.GREED_SETS, SETS = ALL_SETS["7.4"];
 globalThis.GREED_DATA = window.GREED_DATA;
 delete globalThis.window;
-const Core = require("../web/core.js"), DATA = globalThis.GREED_DATA;
+const Rules = require("../web/core.js"), DATA = globalThis.GREED_DATA, TIER = "7.4", Core = Rules.forTier(DATA, TIER);
 const fixture = (id) => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", `${id.toLowerCase()}.json`)));
 // A state where only these jobs are on, in this order.
 const only = (...ids) => ids.reduceRight((s, id) => Core.setOn(Core.moveJob(s, id, 0), id, true), Core.setAllOn(Core.emptyState(), false));
@@ -137,7 +137,7 @@ test("saves survive a round trip and bad input is cleaned", () => {
   const s = sheet();
   assert.deepEqual(Core.normalize(JSON.parse(JSON.stringify(s))), s);
   assert.throws(() => Core.normalize({ format: "relic-tracker", jobs: [] }));
-  const dirty = Core.normalize({ format: "greed-sheet", tier: DATA.tier.id, jobs: [{ id: "WAR", gear: { Head: "bogus", Body: "tome" } }, { id: "WAR" }, { id: "__proto__" }, null],
+  const dirty = Core.normalize({ format: "greed-sheet", tier: TIER, jobs: [{ id: "WAR", gear: { Head: "bogus", Body: "tome" } }, { id: "WAR" }, { id: "__proto__" }, null],
     have: { "Fending/Head/raid": 2, "Fending/Body/tome": 2, "x/y/z": 1, "ZZZ/Weapon/raid": 1, "WAR/Weapon/raid": 1 }, books: [-1, "3", null], tomes: "x" });
   assert.deepEqual(dirty.jobs.slice(0, 1).map((j) => [j.id, j.gear]), [["WAR", { Body: "tome" }]]);
   assert.equal(dirty.jobs.length, 21);
@@ -148,7 +148,7 @@ test("saves survive a round trip and bad input is cleaned", () => {
 test("a new tier keeps jobs and priority and drops old gear", () => {
   const s = Core.normalize({ ...sheet(), tier: "7.2" });
   assert.deepEqual(s.jobs.map((j) => j.id), sheet().jobs.map((j) => j.id));
-  assert.deepEqual([s.have, s.jobs[0].gear, s.tier], [{}, {}, DATA.tier.id]);
+  assert.deepEqual([s.have, s.jobs[0].gear, s.tier], [{}, {}, TIER]);
 });
 
 test("every job starts on, and turning one off removes it from the plan only", () => {
@@ -165,13 +165,76 @@ test("every job starts on, and turning one off removes it from the plan only", (
 });
 
 test("sets that come with the page are complete and from this tier", () => {
-  assert.deepEqual(Object.keys(SETS).sort(), ["AST", "BLM", "SCH", "SGE", "WHM"]);
+  assert.deepEqual(Object.keys(SETS).sort(), Object.keys(Core.D.jobs).sort());
   for (const [id, sheet] of Object.entries(SETS)) {
     assert.ok(sheet.sets.some((s) => s.weapon === "raid"), id);
-    for (const s of sheet.sets) assert.ok(s.name && Core.GEAR.every((f) => ["raid", "tome", "base"].includes(s.gear[f])), `${id}: ${s.name}`);
+    for (const s of sheet.sets) assert.ok(s.name && Core.usesTier(s), `${id}: ${s.name}`);
     const j = job(Core.useSheet(only(id), id, sheet, ""), id);
     assert.equal(j.weapon, "raid");
   }
   // The spreadsheet's Sage gear is the guide's first choice.
   assert.ok(same(SETS.SGE.sets[Core.defaultSet(SETS.SGE.sets)].gear, SHEET.SGE));
+});
+
+// ---- Several tiers. "9.9" is a made-up later tier with one job that did not exist before. ----
+function later() {
+  const d = JSON.parse(JSON.stringify(DATA)), t = JSON.parse(JSON.stringify(d.tiers[TIER]));
+  t.tier = { id: "9.9", name: "Later (Savage)", weekly: 450 };
+  t.gear = Object.fromEntries(Object.entries(t.gear).map(([id, k]) => [+id + 1e6, k]));
+  t.jobs = [...t.jobs, "NEW"];
+  d.jobs.NEW = { name: "New Job", left: "Casting", right: "Casting" };
+  d.priority = ["NEW", ...d.priority];
+  d.tiers["9.9"] = t;
+  d.current = "9.9";
+  return Rules.createStore(d);
+}
+const now = () => Rules.createStore(DATA);
+
+test("every tier has data and sets, and the current one is a known tier", () => {
+  assert.ok(DATA.tiers[DATA.current]);
+  for (const [id, t] of Object.entries(DATA.tiers)) {
+    assert.equal(t.tier.id, id);
+    assert.ok(id === DATA.current || t.jobs.every((j) => ALL_SETS[id][j]), `${id} is no longer current, so it needs saved sets for every job`);
+  }
+});
+
+test("saves from before there were tiers keep everything", () => {
+  const S = now(), old = sheet(), store = S.read(JSON.parse(JSON.stringify(old)));
+  assert.equal(store.version, 2);
+  assert.deepEqual(S.open(store), old);
+  assert.deepEqual(S.open(S.read(JSON.parse(JSON.stringify(S.put(store, old))))), old);
+});
+
+test("a new tier opens once for returning visitors, with their jobs and the old tier intact", () => {
+  const S = later();
+  for (const save of [sheet(), now().put(now().read(sheet()), sheet())]) {
+    let store = S.read(JSON.parse(JSON.stringify(save)));
+    assert.equal(store.tier, "9.9");
+    const fresh = S.open(store);
+    assert.deepEqual(fresh.have, {});
+    assert.deepEqual(fresh.jobs.filter((j) => j.on).map((j) => j.id), ["NIN", "VPR", "DNC", "SMN", "SGE", "PCT", "WHM", "WAR"]);
+    assert.equal(fresh.jobs.find((j) => j.id === "NEW").on, false); // They chose their jobs, so a new one does not join by itself.
+    assert.ok(fresh.jobs.every((j) => !j.sets.length));
+    store = S.show(S.put(store, fresh), TIER);
+    assert.deepEqual(S.open(store), sheet());
+    assert.equal(S.read(JSON.parse(JSON.stringify(store))).tier, TIER); // Going back to the old tier is remembered.
+  }
+  assert.equal(S.open(S.empty()).jobs.length, 22);
+});
+
+test("job order is shared between tiers and jobs missing from one keep their place", () => {
+  const S = later();
+  let store = S.show(S.empty(), TIER), s = S.open(store);
+  assert.ok(!s.jobs.some((j) => j.id === "NEW"));
+  store = S.put(store, S.cores[TIER].moveJob(s, "SGE", 0));
+  assert.deepEqual(store.jobs.slice(0, 3).map((j) => j.id), ["NEW", "SGE", "MNK"]);
+  assert.equal(S.open(S.show(store, "9.9")).jobs[1].id, "SGE");
+});
+
+test("progress in one tier does not touch another", () => {
+  const S = later(), C = S.cores["9.9"];
+  let store = S.read(sheet());
+  store = S.put(store, C.setHave(S.open(store), "WAR/Weapon/raid", 1));
+  assert.equal(S.open(S.show(store, TIER)).have["WAR/Weapon/raid"], undefined);
+  assert.throws(() => S.read({ format: "greed-sheet", version: 3, jobs: [] }), /newer version/);
 });

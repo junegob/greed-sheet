@@ -4,7 +4,7 @@ A web page that tells FINAL FANTASY XIV raiders which Savage drops to greed for,
 
 **Open it at https://junegob.eu/greed-sheet/**
 
-1. On the Gear tab, remove the jobs you do not gear. All of them are there at first. Best in slot sets are loaded from [The Balance's](https://www.thebalanceffxiv.com) sheets on [xivgear](https://xivgear.app). You can also paste any xivgear link.
+1. On the Gear tab, choose the jobs you gear. All of them are there at first. Best in slot sets are loaded from [The Balance's](https://www.thebalanceffxiv.com) sheets on [xivgear](https://xivgear.app). You can also paste any xivgear link.
 2. Drag the jobs into your order of priority.
 3. Click the pieces you already have. Each cell shows whether the piece comes from the raid or from tomestones.
 
@@ -28,22 +28,26 @@ Run the tests:
 
 The rules are in `web/core.js` and the page in `web/app.js`. Items and prices are in `web/data.js`, which is generated.
 
-## Healers and Black Mage
+## Gear sets
 
-The Balance links the sets for these jobs in its guides instead of publishing a current sheet on xivgear, so they are in `web/sets.js`. When a guide changes, run this and release:
+The page loads The Balance's current sheets from xivgear. Healers and Black Mage have none there, because The Balance only links their sets in its guides. `web/sets.js` has a copy of the sets for every job, which the page uses when there is no live sheet. When the healer or Black Mage guides change, update it and release:
 
     node tools/build_sets.js
-
-It keeps only sets made entirely of this tier's raid and tomestone gear, which leaves out prog and Ultimate sets. If a job gets a current sheet on xivgear, the page uses that instead.
 
 ## New raid tier
 
-Update `TIER` in `tools/build_data.py` and run it:
+Every tier has its own gear, sets, books, tomestones and progress. Jobs and their priority are shared. With more than one tier, the page shows a menu to switch. Returning visitors are moved to a new tier once and keep the old one.
 
-    python3 tools/build_data.py
-    node tools/build_sets.js
+1. **Before the new tier's sets go up on xivgear**, run `node tools/build_sets.js` one last time. The live sheets will move on, so this copy is all the old tier has left.
+2. Add an entry at the end of `TIERS` in `tools/build_data.py`. It only needs names: the word all raid gear shares, the word all tomestone gear shares, the four books, the upgrade materials and the tomestone. Check the prices at the vendors.
+3. For a new job, add it to `JOBS`, `PRIORITY` and `ROLES` in the same file.
+4. Run it, then get the first sets:
 
-The first one stops if an item range does not match the expected slots and item levels. The tests use the current tier, so update them too. Visitors keep their jobs and priority, and start the new tier with empty gear.
+       python3 tools/build_data.py
+       node tools/build_sets.js
+
+   The first command stops if any job misses a piece of gear. The second one says which jobs have no sets yet. Until they do, visitors can paste links.
+5. Run the tests and release.
 
 ## Release
 
