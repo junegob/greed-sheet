@@ -28,6 +28,10 @@ Run the tests:
 
 The rules are in `web/core.js` and the page in `web/app.js`. Items and prices are in `web/data.js`, which is generated.
 
+## Look
+
+`web/formal` is an unedited copy of the shared stylesheet in `skills/ui/formal` of June's agent-config repository. Change it there, then copy it again. This page's own styles are in `web/style.css`.
+
 ## Gear sets
 
 The page loads The Balance's current sheets from xivgear. Healers and Black Mage have none there, because The Balance only links their sets in its guides. `web/sets.js` has a copy of the sets for every job, which the page uses when there is no live sheet. When the healer or Black Mage guides change, update it and release:
@@ -55,6 +59,6 @@ Push a tag such as `v1.0.0`. GitHub Actions tests the page and attaches it to a 
 
 ## License
 
-The code is licensed under [AGPL-3.0](LICENSE). This does not cover the images in `web/icons` or the game's names and text, which are © SQUARE ENIX and used here non-commercially. The font is licensed under the [SIL Open Font License](web/fonts/OFL.txt).
+The code is licensed under [AGPL-3.0](LICENSE). This does not cover the images in `web/icons` or the game's names and text, which are © SQUARE ENIX and used here non-commercially. The font is Hanken Grotesk, licensed under the [SIL Open Font License](web/formal/OFL.txt).
 
 This is an unofficial fan project, not affiliated with or endorsed by Square Enix, The Balance or xivgear. Item data comes from [XIVAPI](https://v2.xivapi.com).

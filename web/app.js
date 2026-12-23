@@ -36,6 +36,16 @@
     return el;
   }
   const icon = (name, size, alt = "") => h("img", { src: `icons/${name}.webp`, alt, width: size, height: size });
+  // Line icons, drawn with paths because the page's security policy allows no inline styles.
+  function draw(d) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS(svg.namespaceURI, "path");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", d);
+    svg.append(path);
+    return svg;
+  }
+  const CHECK = "M5 12.500l4.500 4.500L19 7.500", CROSS = "M6 6l12 12M18 6 6 18";
   const jobIcon = (id, size = 28) => h("img", { src: `icons/${id}.webp`, alt: jobName(id), title: jobName(id), width: size, height: size });
 
   // ---- State ----
@@ -128,7 +138,7 @@
       h("div", { class: "what", title: [pieceName(next), others(next)].filter(Boolean).join(". ") },
         h("b", {}, name), h("span", { class: "who" }, jobIcon(next.jobs[0], 20), drop.material ? `${who} ${slotName(next).toLowerCase()}` : who),
         more.length > 0 && h("span", { class: "then" }, "then ", more.slice(0, 5).map((id) => jobIcon(id, 18)), more.length > 5 && `+${more.length - 5}`)),
-      usable ? h("button", { "aria-label": `Got ${name} for ${who}`, onclick: () => commit(C.gain(state, drop.material ? { ...next, material: drop.id } : next), `${who}: ${drop.material ? `${slotName(next).toLowerCase()} upgraded` : `${drop.name.toLowerCase()} obtained`}.`) }, "Got it")
+      usable ? h("button", { class: "icon", title: "Got it", "aria-label": `Got ${name} for ${who}`, onclick: () => commit(C.gain(state, drop.material ? { ...next, material: drop.id } : next), `${who}: ${drop.material ? `${slotName(next).toLowerCase()} upgraded` : `${drop.name.toLowerCase()} obtained`}.`) }, draw(CHECK))
         : h("span", { class: "soft" }, "for later"));
   }
 
@@ -170,7 +180,7 @@
   function cell(job, p) {
     const label = SHORT[p.field], name = jobName(job.id);
     if (!p.key) return h("td", {}, h("span", { class: "cell none", title: p.source ? "Not from this raid or tomestones" : "No set yet" }, "–"));
-    const top = C.goal(p.source), text = p.done ? "✓" : p.have ? "Upgrade" : p.source === "raid" ? "Raid" : "Tomes";
+    const top = C.goal(p.source), text = p.done ? draw(CHECK) : p.have ? "Upgrade" : p.source === "raid" ? "Raid" : "Tomes";
     const now = p.done ? "done" : p.have ? "needs its upgrade" : `needs ${p.source === "raid" ? "the raid piece" : "tomestones"}`;
     return h("td", {}, h("button", { class: `cell ${p.done ? "done" : p.source === "raid" ? "raid" : p.have ? "half" : "tome"}`, "data-focus": `${job.id}-${p.field}`, title: `${D.names[p.key] || "Savage weapon"}: ${now}`, "aria-label": `${name} ${label}: ${now}`, onclick: () => commit(C.setHave(state, p.key, p.have >= top ? 0 : p.have + 1)) }, text));
   }
@@ -217,13 +227,13 @@
         h("button", { "data-focus": "choose", "aria-expanded": String(picking), onclick: () => { pickerOpen = !picking; render(); } }, picking ? "Done choosing" : "Choose jobs")),
       picking && renderPicker(on),
       on.length > 0 && h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": "Gear by job" }, h("table", {},
-        h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "job" }, "Job"), ["Weapon", ...C.GEAR].map((f) => h("th", { scope: "col" }, SHORT[f])), h("th", { scope: "col", class: "set" }, "Set"), h("th", {}, h("span", { class: "hidden" }, "Remove")))),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "job" }, "Job"), ["Weapon", ...C.GEAR].map((f) => h("th", { scope: "col" }, SHORT[f])), h("th", { scope: "col", class: "set" }, "Set"), h("th", {}, h("span", { class: "visually-hidden" }, "Remove")))),
         h("tbody", {}, on.map((job, i) => h("tr", { "data-row": job.id, "data-index": i },
           h("th", { scope: "row", class: "job" }, h("div", {}, handle(job, i, on.length), icon(job.id, 26), h("span", {}, jobName(job.id)))),
           C.pieces(state, job).map((p) => cell(job, p)),
           h("td", { class: "set" }, h("button", { class: errors[job.id] ? "quiet bad" : "quiet", "data-focus": `${job.id}-set`, title: job.sheet || "Choose a set", "aria-label": `${jobName(job.id)} set`, onclick: () => openJob(job.id) },
             loading.has(job.id) ? "Loading…" : job.set >= 0 ? job.sets[job.set].name : Object.keys(job.gear).length ? "Custom" : "Choose a set")),
-          h("td", {}, h("button", { class: "quiet remove", title: `Remove ${jobName(job.id)}`, "aria-label": `Remove ${jobName(job.id)}`, onclick: () => turn([job.id], false, `${jobName(job.id)} removed. Its progress is kept.`) }, "×")))))))];
+          h("td", {}, h("button", { class: "icon quiet", title: `Remove ${jobName(job.id)}`, "aria-label": `Remove ${jobName(job.id)}`, onclick: () => turn([job.id], false, `${jobName(job.id)} removed. Its progress is kept.`) }, draw(CROSS))))))))];
   }
 
   // ---- Set dialog ----
@@ -246,10 +256,10 @@
       return h("label", {}, SHORT[p.field], el);
     };
     $("job-body").replaceChildren(...[
-      h("header", {}, icon(id, 40), h("h2", { id: "job-title" }, jobName(id)), h("button", { class: "quiet", onclick: () => $("job-dialog").close() }, "Done")),
+      h("header", {}, icon(id, 40), h("h2", { id: "job-title" }, jobName(id)), h("button", { class: "icon quiet", title: "Close", "aria-label": "Close", onclick: () => $("job-dialog").close() }, draw(CROSS))),
       h("label", { class: "field" }, "Best in slot set", picker, job.sheet && h("small", {}, `From ${job.sheet}`)),
-      job.set >= 0 && !C.usesTier(job.sets[job.set]) && h("p", { class: "error" }, `Nothing in this set comes from ${D.tier.name}. It is probably for another tier.`),
-      errors[id] && h("p", { class: "error", role: "alert" }, errors[id]),
+      job.set >= 0 && !C.usesTier(job.sets[job.set]) && h("p", { class: "notice error" }, `Nothing in this set comes from ${D.tier.name}. It is probably for another tier.`),
+      errors[id] && h("p", { class: "notice error", role: "alert" }, errors[id]),
       h("form", { class: "row", novalidate: true, onsubmit: (e) => { e.preventDefault(); if (link.value.trim()) loadSheet(id, link.value.trim()); } }, link, h("button", { disabled: busy }, "Load")),
       h("div", { class: "row wrap" }, h("button", { disabled: busy, onclick: () => loadSheet(id, "") }, busy ? "Loading…" : "Use The Balance's sets"),
         alike.length > 0 && h("select", { "aria-label": "Copy gear from another job", id: "copy", onchange: (e) => commit(C.copyGear(state, id, e.target.value)) }, h("option", { value: "" }, "Copy gear from…"), alike.map((j) => h("option", { value: j.id }, jobName(j.id))))),
