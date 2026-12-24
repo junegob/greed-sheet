@@ -20,6 +20,7 @@
   }
 
   // app: read() gives the save, take(save) shows another one and returns false if it cannot be used,
+  // picture(name) gets the name of the visitor's picture or null,
   // ask() lets the visitor choose "take", "push" or null, status(text) reports "off", "out", "saved", "saving" or "failed".
   function start(app, { url, key, storage, fetch, wait = 1200 }) {
     let timer = 0, busy = false, again = false;
@@ -60,7 +61,7 @@
         if (!res.ok) throw new Error(`The account answered with ${res.status}`);
         const remote = await res.json();
         if (!remote.account) app.status(remote.available ? "out" : "off");
-        else await settle(remote);
+        else { if (app.picture) app.picture(remote.avatar || null); await settle(remote); }
       } catch {
         app.status("failed");
       } finally {

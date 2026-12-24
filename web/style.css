@@ -24,6 +24,10 @@ summary { color: var(--muted); font-size: 14px; }
 /* The theme button shows the mode it switches to. */
 [data-theme="dark"] .moon, :root:not([data-theme="dark"]) .sun { display: none; }
 #account svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#account img { display: none; border-radius: 50%; object-fit: cover; }
+#account.pictured img { display: block; }
+#account.pictured svg { display: none; }
+#account.pictured.bad img { outline: 2px solid var(--bad); outline-offset: 2px; }
 #account.on { color: var(--accent); }
 #account.bad { color: var(--bad); }
 #sync-dialog { max-width: 420px; }

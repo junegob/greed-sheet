@@ -67,7 +67,18 @@
       dialog.addEventListener("close", () => resolve(dialog.returnValue || null), { once: true });
       dialog.showModal();
     }),
+    // The person icon becomes the visitor's picture, once that has loaded.
+    picture(name) {
+      const link = $("account"), old = link.querySelector("img"), src = name && `${PLANNER}/avatar?v=${name}`;
+      if (old && old.getAttribute("src") === src) return;
+      if (old) old.remove();
+      link.classList.remove("pictured");
+      if (!src) return;
+      const img = h("img", { src, alt: "", width: 28, height: 28, onload: () => link.classList.add("pictured"), onerror: () => img.remove() });
+      link.prepend(img);
+    },
     status(now) {
+      if (now === "out") this.picture(null);
       const link = $("account");
       link.hidden = !STATUS[now] || (now === "failed" && link.hidden); // Without an account there is nothing to fail.
       const out = now === "out";
