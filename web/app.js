@@ -48,9 +48,47 @@
   const CHECK = "M5 12.500l4.500 4.500L19 7.500", CROSS = "M6 6l12 12M18 6 6 18";
   const jobIcon = (id, size = 28) => h("img", { src: `icons/${id}.webp`, alt: jobName(id), title: jobName(id), width: size, height: size });
 
+  // ---- Account ----
+  const PLANNER = "../raid-planner/account";
+  const STATUS = { out: "Log in to use this sheet on every device", saving: "Account: saving", saved: "Account: saved", failed: "Account: not saved, trying again later" };
+  let taking = false; // While the account's sheet is put on screen, which is not a change to send back.
+  const sync = window.Sync.start({
+    read: () => JSON.parse(JSON.stringify(Store.put(store, state))),
+    take(sheet) {
+      let next;
+      try { next = Store.read(sheet); } catch { return false; }
+      taking = true;
+      try { replaceStore(next, false); } finally { taking = false; }
+      return true;
+    },
+    ask: () => new Promise((resolve) => {
+      const dialog = $("sync-dialog");
+      dialog.returnValue = "";
+      dialog.addEventListener("close", () => resolve(dialog.returnValue || null), { once: true });
+      dialog.showModal();
+    }),
+    status(now) {
+      const link = $("account");
+      link.hidden = !STATUS[now] || (now === "failed" && link.hidden); // Without an account there is nothing to fail.
+      const out = now === "out";
+      $("account-text").hidden = !out;
+      link.classList.toggle("icon", !out);
+      link.classList.toggle("on", now === "saved" || now === "saving");
+      link.classList.toggle("bad", now === "failed");
+      link.href = `${PLANNER}?to=${encodeURIComponent(location.pathname)}`;
+      link.title = STATUS[now] || "";
+      if (out) link.removeAttribute("aria-label"); else link.setAttribute("aria-label", link.title);
+    },
+  }, { url: `${PLANNER}/sheet`, key: `${KEY}-account`, storage: localStorageOrNone(), fetch: (...a) => fetch(...a) });
+  function localStorageOrNone() {
+    try { return window.localStorage; } catch { return { getItem: () => null, setItem() {} }; }
+  }
+  addEventListener("visibilitychange", () => { if (!$("sync-dialog").open) sync.sync(); });
+
   // ---- State ----
   function save() {
     try { store = Store.put(store, state); localStorage.setItem(KEY, JSON.stringify(store)); storageWorks = true; } catch { storageWorks = false; }
+    if (!taking) sync.changed();
     $("notice").hidden = storageWorks;
     if (!storageWorks) $("notice").textContent = "This browser is not saving your progress. Use Export before you close the page.";
   }
@@ -332,5 +370,6 @@
   try { stored = localStorage.getItem(KEY); } catch { storageWorks = false; }
   if (stored) try { openStore(Store.read(JSON.parse(stored))); } catch { try { localStorage.setItem(`${KEY}-broken`, stored); } catch { /* nothing to do */ } }
   render();
-  loadMissing();
+  // An account may already have the sets, so ask it before loading them.
+  sync.sync().finally(loadMissing);
 })();

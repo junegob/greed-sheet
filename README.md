@@ -12,7 +12,7 @@ The Loot tab then shows who is next for every drop, and what to buy next.
 
 Jobs that wear the same piece share it, so you never farm it twice.
 
-There are no accounts. Everything is saved in your browser only, so use the **Export** icon at the top for a backup and the **Import** icon to restore it or move it to another browser. The sun or moon icon next to them switches between light and dark mode.
+Everything is saved in your browser. With the person icon at the top you can log in, if you like: the sheet is then also saved in your account, the same on every device, and you can share what you need with your group in [Raid Planner](https://junegob.eu/raid-tools/raid-planner/). Without an account, use the **Export** icon at the top for a backup and the **Import** icon to restore it or move it to another browser. The sun or moon icon next to them switches between light and dark mode.
 
 ## Development
 
@@ -27,6 +27,12 @@ Run the tests:
     node --test tests/*.test.js
 
 The rules are in `web/core.js` and the page in `web/app.js`. Items and prices are in `web/data.js`, which is generated.
+
+## Account
+
+`web/sync.js` keeps the save in step with the visitor's account. Raid Planner stores it and has the login; this page only talks to `../raid-planner/account/sheet`. If that does not answer, the page works as if there were no accounts. When a save changed in two places, the visitor chooses one.
+
+Raid Planner works out who needs what with its own copy of `web/core.js` and `web/data.js`. **After changing either of them, run `node scripts/copy-greed-sheet.js` there and release both.**
 
 ## Look
 

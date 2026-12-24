@@ -23,6 +23,11 @@ summary { color: var(--muted); font-size: 14px; }
 .tools { display: flex; margin: 0 -10px 0 auto; } /* The icon, not the invisible button edge, lines up with the page. */
 /* The theme button shows the mode it switches to. */
 [data-theme="dark"] .moon, :root:not([data-theme="dark"]) .sun { display: none; }
+#account svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#account.on { color: var(--accent); }
+#account.bad { color: var(--bad); }
+#sync-dialog { max-width: 420px; }
+#sync-dialog form { display: grid; gap: 12px; padding: 20px; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
 .notice .button { flex: none; }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 90px 0; text-align: center; }
