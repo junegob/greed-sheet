@@ -2,7 +2,7 @@
 
 A web page that tells FINAL FANTASY XIV raiders which Savage drops to greed for, and what to spend books, tomestones and Sacks of Nuts on, for every job they play.
 
-**Open it at https://junegob.eu/greed-sheet/**
+**Open it at https://junegob.eu/raid-tools/greed-sheet/**
 
 1. On the Gear tab, choose the jobs you gear. All of them are there at first. Best in slot sets are loaded from [The Balance's](https://www.thebalanceffxiv.com) sheets on [xivgear](https://xivgear.app). You can also paste any xivgear link.
 2. Drag the jobs into your order of priority.
