@@ -168,9 +168,14 @@
     }
   }
 
+  // Jobs whose set is still on its way, so nothing can be said about them yet.
+  let starting = true; // Until the account has answered, see the end of this file.
+  const isEmpty = (j) => !j.sets.length && !Object.keys(j.gear).length;
+  const pending = () => C.active(state).some((j) => isEmpty(j) && !errors[j.id] && (starting || loading.has(j.id)));
+
   // Fetches The Balance's set for every active job that has nothing yet.
   function loadMissing() {
-    for (const j of C.active(state)) if (!j.sets.length && !Object.keys(j.gear).length && !loading.has(j.id) && !errors[j.id]) loadSheet(j.id, "");
+    for (const j of C.active(state)) if (isEmpty(j) && !loading.has(j.id) && !errors[j.id]) loadSheet(j.id, "");
   }
 
   // ---- Loot page ----
@@ -209,14 +214,14 @@
 
   function renderLoot() {
     if (!C.active(state).length) return [h("div", { class: "empty" }, h("h2", {}, "No jobs yet"), h("p", {}, "Choose the jobs you gear to see what to roll on."), h("a", { class: "button primary", href: "#gear" }, "Choose jobs"))];
-    const p = C.plan(state), fresh = isFresh();
+    const p = C.plan(state), fresh = isFresh(), wait = pending();
     return [
       fresh && h("div", { class: "notice" }, h("span", {}, "This is the plan for every job. Pick yours to make it useful."), h("a", { class: "button primary", href: "#gear" }, "Choose jobs")),
       h("div", { class: "fights" }, p.fights.map((f, i) => {
         const need = f.drops.filter((d) => d.list.length), pass = f.drops.filter((d) => !d.list.length);
         return h("section", { class: need.length ? "card" : "card clear" }, h("h2", {}, f.name),
           need.length > 0 && h("ul", {}, need.map(dropRow)),
-          pass.length > 0 && h("p", { class: "pass" }, need.length ? `Pass on ${new Intl.ListFormat("en").format(pass.map((d) => (d.material ? materialName(d.id) : d.name).toLowerCase()))}.` : "You need nothing here. Pass on everything."),
+          wait ? h("p", { class: "pass" }, "Loading…") : pass.length > 0 && h("p", { class: "pass" }, need.length ? `Pass on ${new Intl.ListFormat("en").format(pass.map((d) => (d.material ? materialName(d.id) : d.name).toLowerCase()))}.` : "You need nothing here. Pass on everything."),
           need.length > 0 && wallet(i, "Books", f.icon, f.books, "books"));
       })),
       (p.tomes.list.length > 0 || p.nuts.list.length > 0) && h("div", { class: "currencies" },
@@ -382,5 +387,5 @@
   if (stored) try { openStore(Store.read(JSON.parse(stored))); } catch { try { localStorage.setItem(`${KEY}-broken`, stored); } catch { /* nothing to do */ } }
   render();
   // An account may already have the sets, so ask it before loading them.
-  sync.sync().finally(loadMissing);
+  sync.sync().finally(() => { starting = false; loadMissing(); });
 })();
